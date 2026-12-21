@@ -1,0 +1,101 @@
+# The project's terms, for Flowline's planner, coder and reviewers. Update it only when a term is added, its meaning
+# changes or it is retired, not to reword one. Flowline applies the changes a plan proposes when the work is
+# delivered; retired terms move to retired/context.yaml.
+version: 1
+
+terms:
+  - id: token
+    term: Token
+    meaning: >-
+      One piece of a paragraph, either a word (isWord) or the text between words. After tagging, a single word token
+      can cover a whole phrase.
+    adrs: []
+  - id: form
+    term: Form
+    meaning: A word as it appears in the text, such as "prennent". The form parameter of /api/define is the tapped form.
+    not: the lemma, which is its dictionary form
+    adrs: []
+  - id: lemma
+    term: Lemma
+    meaning: >-
+      The dictionary form of a word ("prendre" for "prennent"). Levels and definitions are looked up by lemma, and
+      cards are saved under it, except for story key words, which are saved as written.
+    adrs: []
+  - id: level
+    term: Level
+    meaning: >-
+      A CEFR level from A1 to C2 (Niveau or Nivel in the interface). In code a word's level is a number, 0 for A1 up to
+      5 for C2, and null when unknown; a story's level is a label such as "B1".
+    adrs: []
+  - id: hard-word
+    term: Hard word
+    meaning: >-
+      A word whose level is above the one chosen in the header (highlightAboveLevel). It gets an orange underline, from
+      the CSS class hard.
+    adrs: []
+  - id: phrase
+    term: Phrase
+    meaning: >-
+      A multi-word expression from the word lists, such as "il y a", matched by its lemmas and shown as one tappable
+      word with its own level.
+    adrs: []
+  - id: lexicon
+    term: Lexicon
+    meaning: >-
+      The generated word data for one language (lex.json for French, lex-es.json for Spanish), holding lemmas, levels,
+      phrases and display spellings.
+    not: src/lib/server/lexicon.json, which despite its name is the French glossary of meanings
+    adrs: []
+  - id: gloss
+    term: Gloss
+    meaning: >-
+      The short English meaning shown for a word. It comes from the story markup, the French glossary or Wiktionary.
+      Once saved on a card it is called translation.
+    adrs: []
+  - id: key-word
+    term: Key word
+    meaning: >-
+      A word or expression in a story marked with a hand-written gloss, as [word=gloss]. The README calls these key
+      vocabulary; they get a dotted underline.
+    not: a hard word, which depends on the reader's chosen level
+    adrs: []
+  - id: story
+    term: Story
+    meaning: >-
+      A hand-written text with key words and one quiz question, kept in src/lib/stories.json. A story without a lang is
+      French, and the first quiz option is always the correct one.
+    not: an article, which is fetched from a URL or pasted by the user
+    adrs: []
+  - id: article
+    term: Article
+    meaning: Real text opened in the reader at /read, either extracted from a web page or pasted.
+    adrs: []
+  - id: feed
+    term: Feed
+    meaning: >-
+      In the interface, the home page list of recent articles for a topic. In src/lib/feeds.ts, one RSS or Atom source
+      that supplies it.
+    adrs: []
+  - id: topic
+    term: Topic
+    meaning: >-
+      A subject the feed can show, such as news or culture. Languages do not all have the same topics; Spanish has no
+      software.
+    adrs: []
+  - id: card
+    term: Card
+    meaning: >-
+      A saved word with its translation and language, reviewed as a flashcard on the /cards page and stored only in the
+      browser. Old stored cards use short keys (f, t, lg, b, d), and one without lg is French.
+    not: the CSS class card, which is any boxed panel
+    adrs: []
+  - id: review-box
+    term: Review box
+    meaning: >-
+      A card's step in the review schedule (reviewBox, 0 to 5). Knowing the word moves it up a box and lengthens the
+      wait, up to 30 days; "again" sends it back to box 0.
+    adrs: []
+  - id: due
+    term: Due
+    meaning: A card whose dueAt time has passed, so it is ready to review. New cards are due at once.
+    adrs: []
