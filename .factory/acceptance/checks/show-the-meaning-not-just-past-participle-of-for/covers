@@ -1,0 +1,6 @@
+AGENTS.md
+README.md
+src/routes/api/define/+server.ts
+extension/**
+src/lib/server/**
+src/routes/api/**

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Acceptance check: inflected words get their meaning as well as the form description.
+# Starts a second copy of the built app whose server sees a stand-in Wiktionary (offline).
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+: "${PROJECT_DIR:?}"
+PORT=4181
+export MOCK_APP="http://127.0.0.1:$PORT"
+export MOCK_LOG=$(mktemp)
+export NO_PROXY="${NO_PROXY:+$NO_PROXY,}127.0.0.1,localhost" no_proxy="${NO_PROXY:-}"
+status=0
+
+cd "$PROJECT_DIR" || exit 2
+NODE_OPTIONS="--import=$here/mock-fetch.mjs" node node_modules/vite/bin/vite.js preview \
+	--host 127.0.0.1 --port $PORT --strictPort >"$MOCK_LOG.app" 2>&1 </dev/null &
+pid=$!
+trap 'kill $pid 2>/dev/null; rm -f "$MOCK_LOG" "$MOCK_LOG.app"' EXIT
+for _ in $(seq 60); do
+	curl -s --max-time 3 -o /dev/null "$MOCK_APP/" && break
+	kill -0 $pid 2>/dev/null || { cat "$MOCK_LOG.app"; echo "could not start the app"; exit 2; }
+	sleep 1
+done
+curl -s --max-time 3 -o /dev/null "$MOCK_APP/" || { cat "$MOCK_LOG.app"; echo "app did not start"; exit 2; }
+
+echo "== /api/define =="
+node "$here/check.mjs" || status=1
+
+echo "== extension =="
+# The check directory is read-only during UAT: stage what the browser needs in a temp dir.
+tmp=$(mktemp -d)
+trap 'kill $pid 2>/dev/null; rm -f "$MOCK_LOG" "$MOCK_LOG.app"; rm -rf "$tmp"' EXIT
+cp "$PROJECT_DIR/extension/content.js" "$tmp/content.js" 2>/dev/null
+cp "$here/browser.mjs" "$tmp/browser.mjs"
+if [ -z "${PLAYWRIGHT_IMAGE:-}" ] || [ -z "${PLAYWRIGHT_MODULES:-}" ] || [ ! -f "$tmp/content.js" ]; then
+	echo "browser image or extension missing"; exit 2
+fi
+docker run --rm --init --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e MOCK_APP \
+	-v "$tmp:/check:ro" -v "$PLAYWRIGHT_MODULES:/check-modules/node_modules:ro" \
+	"$PLAYWRIGHT_IMAGE" node /check/browser.mjs
+code=$?
+[ $code -eq 0 ] || { [ $code -eq 1 ] && status=1 || exit 2; }
+
+echo "== project checks =="
+for cmd in "pnpm exec prettier --check . !.factory/** !.flowline-check/**" "pnpm exec eslint ." "pnpm run check"; do
+	if ! $cmd >"$MOCK_LOG.out" 2>&1; then
+		echo "FAIL $cmd"; tail -n 15 "$MOCK_LOG.out"; status=1
+	else
+		echo "ok   $cmd"
+	fi
+done
+rm -f "$MOCK_LOG.out"
+exit $status
