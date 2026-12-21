@@ -8,12 +8,37 @@ const CACHE_HEADERS = {
 	'cache-control': 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=86400'
 };
 
+const MEANING_LIMIT = 120;
+
 const lookupFrenchGlossary = (word: string | null) =>
 	(word && FRENCH_GLOSSARY[word.toLowerCase()]) || null;
 
 const toWiktionaryTitle = (word: string) => word.toLowerCase().replace(/’$/, '').replace(/’/g, "'");
 
 const stripHtmlTags = (html: string) => html.replace(/<[^>]+>/g, '');
+
+const FORM_OF_CLASS = /class="[^"]*\bform-of-definition\b[^"]*"/;
+
+const FORM_OF_LINK =
+	/class="[^"]*\bform-of-definition-link\b[^"]*"[^>]*>(?:\s*<(?!a\b)[^>]+>)*\s*<a\b([^>]*)>([\s\S]*?)<\/a>/;
+
+const toFormDescription = (definitionHtml: string) =>
+	stripHtmlTags(definitionHtml).split('\n')[0].trim().replace(/\s*:$/, '').slice(0, MEANING_LIMIT);
+
+const toPlainDefinition = (definitionHtml: string) =>
+	stripHtmlTags(definitionHtml).slice(0, MEANING_LIMIT);
+
+const TITLE_ATTRIBUTE = /\btitle="([^"]+)"/;
+
+const findFormOfLemma = (definitionHtml: string) => {
+	if (!FORM_OF_CLASS.test(definitionHtml)) return null;
+	const link = definitionHtml.match(FORM_OF_LINK);
+
+	if (!link) return null;
+	const title = link[1].match(TITLE_ATTRIBUTE)?.[1];
+
+	return (title || stripHtmlTags(link[2])).trim() || null;
+};
 
 async function fetchWiktionaryDefinition(word: string, language: string) {
 	const response = await fetch(
@@ -28,10 +53,32 @@ async function fetchWiktionaryDefinition(word: string, language: string) {
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);
 	const definitionsByLanguage = await response.json();
 
-	const firstDefinition: string | undefined =
+	const firstDefinitionHtml: string | undefined =
 		definitionsByLanguage?.[language]?.[0]?.definitions?.[0]?.definition;
 
-	return firstDefinition ? stripHtmlTags(firstDefinition).slice(0, 120) : null;
+	if (!firstDefinitionHtml) return null;
+
+	if (!FORM_OF_CLASS.test(firstDefinitionHtml)) {
+		return { description: toPlainDefinition(firstDefinitionHtml), lemma: null, isFormOf: false };
+	}
+
+	return {
+		description: toFormDescription(firstDefinitionHtml),
+		isFormOf: true,
+		lemma: findFormOfLemma(firstDefinitionHtml)
+	};
+}
+
+async function lookupLemmaMeaning(lemma: string, language: string) {
+	const glossaryMeaning = language === 'fr' && lookupFrenchGlossary(lemma);
+
+	if (glossaryMeaning) return glossaryMeaning.slice(0, MEANING_LIMIT);
+
+	const lemmaDefinition = await fetchWiktionaryDefinition(lemma, language);
+
+	if (!lemmaDefinition || lemmaDefinition.isFormOf) return null;
+
+	return lemmaDefinition.description || null;
 }
 
 export const GET: RequestHandler = async ({ url }) => {
@@ -47,9 +94,22 @@ export const GET: RequestHandler = async ({ url }) => {
 	if (glossaryEntry) return Response.json({ gloss: glossaryEntry }, { headers: CACHE_HEADERS });
 
 	try {
-		const gloss = await fetchWiktionaryDefinition(word, language);
+		const definition = await fetchWiktionaryDefinition(word, language);
 
-		return Response.json({ gloss }, { headers: CACHE_HEADERS });
+		if (!definition) return Response.json({ gloss: null }, { headers: CACHE_HEADERS });
+
+		if (!definition.lemma) {
+			return Response.json({ gloss: definition.description }, { headers: CACHE_HEADERS });
+		}
+
+		try {
+			const meaning = await lookupLemmaMeaning(definition.lemma, language);
+			const gloss = meaning ? `${definition.description}: ${meaning}` : definition.description;
+
+			return Response.json({ gloss }, { headers: CACHE_HEADERS });
+		} catch {
+			return Response.json({ gloss: definition.description });
+		}
 	} catch {
 		return Response.json({ gloss: null });
 	}

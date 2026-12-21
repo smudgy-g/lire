@@ -22,7 +22,7 @@ Read French or Spanish stories and real articles with tap-to-translate words, le
   - `lemmatization-es.txt` ([lemmatization-lists](https://github.com/michmech/lemmatization-lists), ODbL) maps forms to lemmas. It has no frequencies, so a form takes its most frequent ELELex lemma ("casas" becomes "casa").
   - `node scripts/build-data.mjs es` (or `fr`) rebuilds one language only.
 - Tapping a word shows the lemma and its level, looks up the lemma's meaning and saves the card under the lemma. Story key vocabulary keeps its hand-written gloss.
-- `/api/define` returns a meaning from `src/lib/server/lexicon.json` (French only), then Wiktionary, and caches it.
+- `/api/define` returns a meaning from `src/lib/server/lexicon.json` (French only), then Wiktionary, and caches it. When Wiktionary's first definition is a form-of entry, it follows it to the lemma and returns the form description with the lemma's meaning, such as "past participle of pouvoir: can, to be able to".
 - Orange underline = word above the level chosen in the selector. Dotted blue underline = key vocabulary in stories.
 - Progress (saved words) lives in the browser (IndexedDB), not on the server. Each card records its language (`lg`); cards saved before Spanish was added have no `lg` and count as French.
 
