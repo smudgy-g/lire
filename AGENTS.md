@@ -45,6 +45,7 @@ The word data build has its own assertions: `expectedLemmas` and `expectedPhrase
 - `.factory/docs/adrs/`: decisions, when there are any.
 
 <!-- flowline:start -->
+
 ## Flowline
 
 Work in this repository is defined as Flowline work items and run by Flowline: sandbox, checks, review and acceptance. Approvals are the developer's, on the board.
